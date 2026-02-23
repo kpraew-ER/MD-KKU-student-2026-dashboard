@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard – คณะแพทยศาสตร์ มข. | แบบสำรวจความพึงพอใจ</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --red:    #8B0000;
+    --gold:   #C9A84C;
+    --light:  #FDF6EC;
+    --white:  #FFFFFF;
+    --gray:   #F4F4F4;
+    --dark:   #1A1A2E;
+    --text:   #2C2C2C;
+    --muted:  #6B7280;
+    --border: #E5E7EB;
+    --shadow: 0 2px 12px rgba(0,0,0,.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #F0F2F5; color: var(--text); }
+
+  /* ── HEADER ── */
+  header {
+    background: linear-gradient(135deg, var(--red) 0%, #6B0000 100%);
+    color: #fff; padding: 24px 32px;
+    display: flex; align-items: center; gap: 20px;
+  }
+  .logo-circle {
+    width: 60px; height: 60px; border-radius: 50%;
+    background: var(--gold); display: flex; align-items: center;
+    justify-content: center; font-size: 28px; flex-shrink: 0;
+  }
+  header h1 { font-size: 1.45rem; font-weight: 700; line-height: 1.3; }
+  header p  { font-size: .88rem; opacity: .85; margin-top: 3px; }
+  .badge {
+    margin-left: auto; background: rgba(255,255,255,.15);
+    border: 1px solid rgba(255,255,255,.3); border-radius: 20px;
+    padding: 6px 16px; font-size: .8rem; white-space: nowrap;
+  }
+
+  /* ── LAYOUT ── */
+  main { max-width: 1300px; margin: 0 auto; padding: 28px 20px; }
+
+  /* ── KPI CARDS ── */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+    margin-bottom: 28px;
+  }
+  .kpi {
+    background: var(--white); border-radius: 12px; padding: 20px 22px;
+    box-shadow: var(--shadow); border-left: 4px solid var(--gold);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .kpi .value { font-size: 2rem; font-weight: 800; color: var(--red); line-height: 1; }
+  .kpi .label { font-size: .8rem; color: var(--muted); font-weight: 500; }
+  .kpi .sub   { font-size: .75rem; color: var(--muted); }
+
+  /* ── SECTION TITLES ── */
+  .section-title {
+    font-size: 1rem; font-weight: 700; color: var(--red);
+    padding: 10px 0 14px; border-bottom: 2px solid var(--gold);
+    margin-bottom: 18px; display: flex; align-items: center; gap: 8px;
+  }
+  .section-title .icon { font-size: 1.2rem; }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--white); border-radius: 14px;
+    padding: 22px 24px; box-shadow: var(--shadow); margin-bottom: 22px;
+  }
+  .card-title {
+    font-size: .9rem; font-weight: 600; color: var(--dark);
+    margin-bottom: 16px; display: flex; align-items: center; gap: 6px;
+  }
+  .card-title .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+
+  /* ── GRIDS ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+
+  /* ── RATING BARS ── */
+  .rating-list { display: flex; flex-direction: column; gap: 14px; }
+  .rating-item {}
+  .rating-header { display: flex; justify-content: space-between; margin-bottom: 5px; }
+  .rating-label  { font-size: .78rem; color: var(--text); max-width: 75%; line-height: 1.35; }
+  .rating-score  { font-size: .85rem; font-weight: 700; color: var(--red); }
+  .bar-track { background: #F3F4F6; border-radius: 6px; height: 8px; overflow: hidden; }
+  .bar-fill  { height: 100%; border-radius: 6px;
+               background: linear-gradient(90deg, var(--gold), var(--red));
+               transition: width .6s ease; }
+  .bar-fill.low  { background: linear-gradient(90deg, #FDA4AF, #EF4444); }
+  .bar-fill.mid  { background: linear-gradient(90deg, #FCD34D, #F59E0B); }
+  .bar-fill.high { background: linear-gradient(90deg, var(--gold), var(--red)); }
+
+  /* ── CHART CONTAINERS ── */
+  .chart-wrap { position: relative; }
+
+  /* ── SCORE CHIP ── */
+  .chip {
+    display: inline-block; padding: 3px 10px; border-radius: 20px;
+    font-size: .72rem; font-weight: 600;
+  }
+  .chip.green  { background: #D1FAE5; color: #065F46; }
+  .chip.yellow { background: #FEF3C7; color: #92400E; }
+  .chip.red    { background: #FEE2E2; color: #991B1B; }
+
+  /* ── FOOTER ── */
+  footer {
+    text-align: center; padding: 24px; font-size: .78rem;
+    color: var(--muted); border-top: 1px solid var(--border); margin-top: 20px;
+  }
+
+  /* ── SUMMARY TABLE ── */
+  .summary-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+  .summary-table th {
+    background: var(--red); color: #fff; padding: 9px 12px;
+    text-align: left; font-weight: 600;
+  }
+  .summary-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .summary-table tr:hover td { background: #FDF6EC; }
+
+  /* ── INSIGHT BOX ── */
+  .insight {
+    background: linear-gradient(135deg, #FEF9F0 0%, #FDF3E3 100%);
+    border: 1px solid #F3D9A0; border-radius: 10px;
+    padding: 14px 18px; font-size: .82rem; color: #6B4C11;
+    line-height: 1.6; margin-top: 16px;
+  }
+  .insight strong { color: var(--red); }
+
+  @media (max-width: 900px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 500px) {
+    .kpi-grid { grid-template-columns: 1fr; }
+    header { flex-wrap: wrap; }
+    .badge { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-circle">🏥</div>
+  <div>
+    <h1>แบบสำรวจความพึงพอใจนักศึกษา – คณะแพทยศาสตร์ มข.</h1>
+    <p>Faculty of Medicine, Khon Kaen University &nbsp;|&nbsp; ปีการศึกษา 2568</p>
+  </div>
+  <div class="badge">📊 n = 117 responses</div>
+</header>
+
+<main>
+
+  <!-- ── KPI CARDS ── -->
+  <div class="kpi-grid">
+    <div class="kpi">
+      <span class="value">117</span>
+      <span class="label">ผู้ตอบแบบสำรวจทั้งหมด</span>
+      <span class="sub">Total respondents</span>
+    </div>
+    <div class="kpi">
+      <span class="value">4.35</span>
+      <span class="label">คะแนนเฉลี่ยโดยรวม</span>
+      <span class="sub">Overall average (out of 5.00)</span>
+    </div>
+    <div class="kpi">
+      <span class="value">4.72</span>
+      <span class="label">คะแนนสูงสุด</span>
+      <span class="sub">บัณฑิตมีงานทำ (Graduate Employment)</span>
+    </div>
+    <div class="kpi">
+      <span class="value">3.19</span>
+      <span class="label">คะแนนต่ำสุด</span>
+      <span class="sub">ห้องพักใน ward [clinic] (Ward Rooms)</span>
+    </div>
+  </div>
+
+  <!-- ── ROW 1: Demographics ── -->
+  <div class="grid-3">
+
+    <div class="card">
+      <div class="card-title"><span class="dot"></span> ชั้นปีของนักศึกษา</div>
+      <div class="chart-wrap" style="height:220px;">
+        <canvas id="chartYear"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="dot"></span> หลักสูตรที่ศึกษา</div>
+      <div class="chart-wrap" style="height:220px;">
+        <canvas id="chartProgram"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="dot"></span> คะแนนเฉลี่ยแต่ละหมวด (Section Avg.)</div>
+      <div class="chart-wrap" style="height:220px;">
+        <canvas id="chartSectionAvg"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── SECTION 2: CURRICULUM & TEACHING ── -->
+  <div class="section-title"><span class="icon">📚</span> หมวดที่ 2 – คุณภาพหลักสูตรและการเรียนการสอน</div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span> คะแนนรายข้อ (ทุกชั้นปี · n=115)</div>
+      <div class="rating-list">
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">1. หลักสูตรมีคุณภาพและได้มาตรฐานวิชาชีพ</span><span class="rating-score">4.54</span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:90.8%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">2. การเรียนการสอนเชื่อมโยงทฤษฎีกับการปฏิบัติจริง</span><span class="rating-score">4.33</span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:86.6%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">3.1 อาจารย์มีความเชี่ยวชาญ</span><span class="rating-score">4.75</span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:95%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">3.2 อาจารย์เป็นแบบอย่างที่ดี</span><span class="rating-score">4.47</span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:89.4%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">4. ระบบการประเมินผลมีความเหมาะสมและเป็นธรรม</span><span class="rating-score">4.31</span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:86.2%"></div></div>
+        </div>
+      </div>
+      <div class="insight">
+        <strong>Highlight:</strong> อาจารย์มีความเชี่ยวชาญได้รับคะแนนสูงสุดในหมวดนี้ (4.75/5) โดย 80.9% ของนักศึกษาให้คะแนนระดับ 5
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="dot"></span> [Clinic Only] Ward &amp; Environment (n=16)</div>
+      <div class="rating-list">
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">5. ห้องพักนักศึกษาใน ward มีความเหมาะสม</span><span class="rating-score">3.19 <span class="chip yellow">พัฒนาได้</span></span></div>
+          <div class="bar-track"><div class="bar-fill mid" style="width:63.8%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">6. บรรยากาศการทำงานกับเพื่อนร่วมงานวิชาชีพ</span><span class="rating-score">4.19</span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:83.8%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">7. มีช่องทางแจ้งปัญหาใน ward/OPD ได้รวดเร็ว</span><span class="rating-score">3.50 <span class="chip yellow">พัฒนาได้</span></span></div>
+          <div class="bar-track"><div class="bar-fill mid" style="width:70%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">8. มีรุ่นพี่/อาจารย์ใน rotation ช่วยเหลือทันการณ์</span><span class="rating-score">4.12</span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:82.4%"></div></div>
+        </div>
+      </div>
+      <div class="insight">
+        <strong>ประเด็นที่ควรให้ความสำคัญ:</strong> ห้องพักนักศึกษาใน ward (3.19) และช่องทางแจ้งปัญหา (3.50) เป็นจุดที่ควรปรับปรุงในลำดับแรก
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 3: SKILLS & SUPPORT ── -->
+  <div class="section-title"><span class="icon">🧠</span> หมวดที่ 3 – ทักษะและระบบสนับสนุนการเรียนรู้</div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span> คะแนนรายข้อ (n=115)</div>
+      <div class="rating-list">
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">1. ส่งเสริมทักษะการคิดวิเคราะห์และการตัดสินใจ</span><span class="rating-score">4.27</span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:85.4%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">2. สนับสนุนทักษะการสื่อสารและการทำงานเป็นทีม</span><span class="rating-score">4.38</span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:87.6%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">3. ระบบอาจารย์ที่ปรึกษาและการให้คำแนะนำ</span><span class="rating-score">3.87 <span class="chip yellow">ปานกลาง</span></span></div>
+          <div class="bar-track"><div class="bar-fill mid" style="width:77.4%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">4. ระบบ support (ห้องสมุด, คอมพิวเตอร์ ฯลฯ)</span><span class="rating-score">4.11</span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:82.2%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">5. สังคมการเรียนมีความสุขและปลอดภัย</span><span class="rating-score">4.38</span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:87.6%"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="dot"></span> การกระจายคะแนนหมวดที่ 3</div>
+      <div class="chart-wrap" style="height:250px;">
+        <canvas id="chartSec3Dist"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 4: MENTAL HEALTH ── -->
+  <div class="section-title"><span class="icon">💚</span> หมวดที่ 4 – สุขภาพจิตและความปลอดภัย</div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span> คะแนนรายข้อ (n=115)</div>
+      <div class="rating-list">
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">1. คณะให้ความสำคัญกับสุขภาพจิตนักศึกษา</span><span class="rating-score">4.08</span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:81.6%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">2. ระบบช่วยเหลือเมื่อเกิดปัญหาการเรียน/ชีวิต</span><span class="rating-score">4.11</span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:82.2%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">3. บรรยากาศการเรียนรู้ปลอดภัยและเป็นมิตร</span><span class="rating-score">4.36</span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:87.2%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">4. บรรยากาศที่พัก ปลอดภัยและเป็นมิตร (n=51)</span><span class="rating-score">4.33</span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:86.6%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">5. ระบบรับคำร้องเข้าถึงได้ง่าย</span><span class="rating-score">3.83 <span class="chip yellow">ปานกลาง</span></span></div>
+          <div class="bar-track"><div class="bar-fill mid" style="width:76.6%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">6. เมื่อแจ้งปัญหา ช่วยแก้ได้ในเวลาอันเหมาะสม</span><span class="rating-score">3.82 <span class="chip yellow">ปานกลาง</span></span></div>
+          <div class="bar-track"><div class="bar-fill mid" style="width:76.4%"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="dot"></span> Radar – ความพึงพอใจหมวดที่ 4</div>
+      <div class="chart-wrap" style="height:260px;">
+        <canvas id="chartSec4Radar"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 5: IDENTITY ── -->
+  <div class="section-title"><span class="icon">❤️</span> หมวดที่ 5 – ความผูกพันต่อสถาบัน</div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span> คะแนนรายข้อ (n=115)</div>
+      <div class="rating-list">
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">1. รู้สึกภูมิใจที่ได้ศึกษาในคณะแพทย์ มข.</span><span class="rating-score">4.59 <span class="chip green">ดีเยี่ยม</span></span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:91.8%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">2. คณะรับฟังความคิดเห็นของนักศึกษา</span><span class="rating-score">3.98 <span class="chip yellow">ปานกลาง</span></span></div>
+          <div class="bar-track"><div class="bar-fill mid" style="width:79.6%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">3. มีความผูกพัน อยากเป็นส่วนหนึ่งของคณะ</span><span class="rating-score">4.28</span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:85.6%"></div></div>
+        </div>
+        <div class="rating-item">
+          <div class="rating-header"><span class="rating-label">4. จะแนะนำรุ่นน้องให้มาเรียนที่คณะแพทย์ มข.</span><span class="rating-score">4.32</span></div>
+          <div class="bar-track"><div class="bar-fill high" style="width:86.4%"></div></div>
+        </div>
+      </div>
+      <div class="insight">
+        <strong>Highlight:</strong> นักศึกษา 71.3% ให้คะแนน 5/5 สำหรับความภูมิใจในสถาบัน และ 56.5% ยินดีแนะนำรุ่นน้องให้มาเรียน
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="dot"></span> คะแนน 5 เต็ม (%) – หมวดความผูกพัน</div>
+      <div class="chart-wrap" style="height:250px;">
+        <canvas id="chartSec5"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SECTION 6: GRADUATE QUALITY ── -->
+  <div class="section-title"><span class="icon">🎓</span> หมวดที่ 6 – คุณภาพบัณฑิต</div>
+
+  <div class="card">
+    <div class="card-title"><span class="dot"></span> คะแนนรายข้อ (n=115)</div>
+    <div class="chart-wrap" style="height:260px;">
+      <canvas id="chartSec6"></canvas>
+    </div>
+  </div>
+
+  <!-- ── SUMMARY TABLE ── -->
+  <div class="section-title"><span class="icon">📋</span> สรุปภาพรวมทุกหมวด</div>
+
+  <div class="card">
+    <table class="summary-table">
+      <thead>
+        <tr>
+          <th>หมวด</th>
+          <th>ชื่อหมวด</th>
+          <th>คะแนนเฉลี่ย</th>
+          <th>ระดับ</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>หมวดที่ 2A</td>
+          <td>คุณภาพหลักสูตรและการสอน (ทุกชั้นปี)</td>
+          <td><strong style="color:var(--red)">4.48</strong> / 5.00</td>
+          <td><span class="chip green">ดีเยี่ยม</span></td>
+        </tr>
+        <tr>
+          <td>หมวดที่ 2B</td>
+          <td>สภาพแวดล้อม Ward/OPD (เฉพาะ Clinic)</td>
+          <td><strong style="color:var(--red)">3.75</strong> / 5.00</td>
+          <td><span class="chip yellow">พัฒนาได้</span></td>
+        </tr>
+        <tr>
+          <td>หมวดที่ 3</td>
+          <td>ทักษะและระบบสนับสนุนการเรียนรู้</td>
+          <td><strong style="color:var(--red)">4.20</strong> / 5.00</td>
+          <td><span class="chip green">ดี</span></td>
+        </tr>
+        <tr>
+          <td>หมวดที่ 4</td>
+          <td>สุขภาพจิตและความปลอดภัย</td>
+          <td><strong style="color:var(--red)">4.09</strong> / 5.00</td>
+          <td><span class="chip green">ดี</span></td>
+        </tr>
+        <tr>
+          <td>หมวดที่ 5</td>
+          <td>ความผูกพันต่อสถาบัน</td>
+          <td><strong style="color:var(--red)">4.29</strong> / 5.00</td>
+          <td><span class="chip green">ดี</span></td>
+        </tr>
+        <tr>
+          <td>หมวดที่ 6</td>
+          <td>คุณภาพบัณฑิต</td>
+          <td><strong style="color:var(--red)">4.52</strong> / 5.00</td>
+          <td><span class="chip green">ดีเยี่ยม</span></td>
+        </tr>
+        <tr style="background:#FDF6EC; font-weight:700;">
+          <td colspan="2">คะแนนเฉลี่ยรวม (Overall)</td>
+          <td><strong style="color:var(--red); font-size:1.05rem">4.35</strong> / 5.00</td>
+          <td><span class="chip green">ดี</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</main>
+
+<footer>
+  คณะแพทยศาสตร์ มหาวิทยาลัยขอนแก่น &nbsp;|&nbsp; แบบสำรวจความพึงพอใจ 2568 &nbsp;|&nbsp; Dashboard generated Feb 2026
+</footer>
+
+<script>
+// ── Shared palette ──
+const RED   = '#8B0000';
+const GOLD  = '#C9A84C';
+const LGOLD = '#F3E0AC';
+const COLS  = ['#8B0000','#C9A84C','#3B82F6','#10B981','#8B5CF6','#F59E0B'];
+
+// ── Helpers ──
+function pct(v){ return Math.round(v/5*100); }
+
+// ── 1. Year bar ──
+new Chart(document.getElementById('chartYear'), {
+  type: 'bar',
+  data: {
+    labels: ['ปี 1','ปี 2','ปี 3','ปี 4','ปี 5','ปี 6'],
+    datasets: [{
+      label: 'จำนวนนักศึกษา',
+      data: [6, 42, 15, 27, 11, 14],
+      backgroundColor: [
+        '#8B0000CC','#8B0000','#C9A84C','#C9A84CCC','#3B82F6','#3B82F6CC'
+      ],
+      borderRadius: 6,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      y: { beginAtZero: true, ticks: { stepSize: 10 }, grid: { color: '#F3F4F6' } },
+      x: { grid: { display: false } }
+    }
+  }
+});
+
+// ── 2. Program donut ──
+new Chart(document.getElementById('chartProgram'), {
+  type: 'doughnut',
+  data: {
+    labels: ['MD (87)','RT (13)','MD-MHA (8)','MDI (6)','MD-Data (1)'],
+    datasets: [{
+      data: [87, 13, 8, 6, 1],
+      backgroundColor: ['#8B0000','#C9A84C','#3B82F6','#10B981','#8B5CF6'],
+      borderWidth: 2, borderColor: '#fff'
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'right', labels: { font: { size: 11 }, boxWidth: 14, padding: 8 } }
+    },
+    cutout: '60%'
+  }
+});
+
+// ── 3. Section averages horizontal bar ──
+new Chart(document.getElementById('chartSectionAvg'), {
+  type: 'bar',
+  data: {
+    labels: ['หมวด 2A\nหลักสูตร','หมวด 2B\nClinic','หมวด 3\nทักษะ','หมวด 4\nสุขภาพจิต','หมวด 5\nผูกพัน','หมวด 6\nบัณฑิต'],
+    datasets: [{
+      label: 'คะแนนเฉลี่ย',
+      data: [4.48, 3.75, 4.20, 4.09, 4.29, 4.52],
+      backgroundColor: ['#8B0000','#F59E0B','#3B82F6','#10B981','#8B5CF6','#C9A84C'],
+      borderRadius: 6,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ' ' + ctx.raw.toFixed(2) + ' / 5.00' } }
+    },
+    scales: {
+      x: { min: 2.5, max: 5, ticks: { stepSize: .5 }, grid: { color: '#F3F4F6' } },
+      y: { grid: { display: false }, ticks: { font: { size: 10 } } }
+    }
+  }
+});
+
+// ── 4. Section 3 distribution stacked bar ──
+new Chart(document.getElementById('chartSec3Dist'), {
+  type: 'bar',
+  data: {
+    labels: ['Critical\nThinking','Communication','Advisor\nSystem','Learning\nSupport','Safe\nSociety'],
+    datasets: [
+      { label: '1 (น้อยที่สุด)', data: [0.9,0,3.5,1.7,0.9], backgroundColor: '#EF4444' },
+      { label: '2',              data: [3.5,1.7,8.7,8.7,2.6], backgroundColor: '#F97316' },
+      { label: '3',              data: [15.7,13.0,26.1,15.7,8.7], backgroundColor: '#FCD34D' },
+      { label: '4',              data: [27.8,30.4,20.9,24.3,33.0], backgroundColor: '#C9A84C' },
+      { label: '5 (มากที่สุด)', data: [52.2,54.8,40.9,49.6,54.8], backgroundColor: '#8B0000' },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'bottom', labels: { font: { size: 10 }, boxWidth: 12 } },
+      tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + ctx.raw + '%' } }
+    },
+    scales: {
+      x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } },
+      y: { stacked: true, max: 100, ticks: { callback: v => v + '%' }, grid: { color: '#F3F4F6' } }
+    }
+  }
+});
+
+// ── 5. Section 4 radar ──
+new Chart(document.getElementById('chartSec4Radar'), {
+  type: 'radar',
+  data: {
+    labels: ['สุขภาพจิต','ระบบช่วยเหลือ','บรรยากาศเรียน','ที่พักอาศัย','รับคำร้อง','แก้ปัญหา'],
+    datasets: [{
+      label: 'คะแนนเฉลี่ย',
+      data: [4.08, 4.11, 4.36, 4.33, 3.83, 3.82],
+      backgroundColor: 'rgba(139,0,0,.15)',
+      borderColor: '#8B0000', borderWidth: 2,
+      pointBackgroundColor: '#C9A84C', pointRadius: 5,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      r: {
+        min: 2.5, max: 5,
+        ticks: { stepSize: .5, font: { size: 9 }, backdropColor: 'transparent' },
+        pointLabels: { font: { size: 10 } },
+        grid: { color: '#E5E7EB' }
+      }
+    }
+  }
+});
+
+// ── 6. Section 5 – % score 5 ──
+new Chart(document.getElementById('chartSec5'), {
+  type: 'bar',
+  data: {
+    labels: ['ภูมิใจในสถาบัน','คณะรับฟัง\nความคิดเห็น','ความผูกพัน','แนะนำรุ่นน้อง'],
+    datasets: [{
+      label: '% ให้คะแนน 5/5',
+      data: [71.3, 38.3, 54.8, 56.5],
+      backgroundColor: ['#8B0000','#C9A84C','#8B0000','#C9A84C'],
+      borderRadius: 8,
+    },{
+      label: '% ให้คะแนน 4/5',
+      data: [20.9, 32.2, 26.1, 27.8],
+      backgroundColor: ['rgba(139,0,0,.4)','rgba(201,168,76,.4)','rgba(139,0,0,.4)','rgba(201,168,76,.4)'],
+      borderRadius: 4,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'bottom', labels: { font: { size: 10 }, boxWidth: 12 } },
+      tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + ctx.raw + '%' } }
+    },
+    scales: {
+      x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } },
+      y: { stacked: true, max: 100, ticks: { callback: v => v + '%' }, grid: { color: '#F3F4F6' } }
+    }
+  }
+});
+
+// ── 7. Section 6 – Graduate Quality ──
+new Chart(document.getElementById('chartSec6'), {
+  type: 'bar',
+  data: {
+    labels: [
+      'ผลิตบัณฑิตคุณภาพ',
+      'จริยธรรมวิชาชีพ',
+      'เป็นประโยชน์\nต่อสังคม',
+      'Global Citizens',
+      'ทักษะทันยุค\n(AI/Digital)',
+      'บัณฑิตมีงานทำ'
+    ],
+    datasets: [{
+      label: 'คะแนนเฉลี่ย',
+      data: [4.53, 4.51, 4.63, 4.36, 4.34, 4.72],
+      backgroundColor: [
+        '#8B0000','#A52A2A','#C9A84C','#B8860B','#3B82F6','#1D4ED8'
+      ],
+      borderRadius: 8,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ctx.raw.toFixed(2) + ' / 5.00' } }
+    },
+    scales: {
+      y: {
+        min: 3.5, max: 5,
+        ticks: { stepSize: .25 },
+        grid: { color: '#F3F4F6' }
+      },
+      x: {
+        grid: { display: false },
+        ticks: { font: { size: 11 } }
+      }
+    }
+  }
+});
+</script>
+</body>
+</html>
